@@ -1,0 +1,1025 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>股票網格買賣紀錄</title>
+<style>
+  :root{
+    color-scheme: light dark;
+    --bg:#eef1f4; --surface:#ffffff; --surface-alt:#f6f8fa;
+    --text:#16283a; --dim:#5b6b7a; --border:#d8e0e8;
+    --accent:#1b3a5c; --on-accent:#ffffff;
+    --buy:#c92a2a; --on-buy:#ffffff; --buy-bg:#fdf0f0;
+    --sell:#0b7a55; --on-sell:#ffffff; --sell-bg:#ecf7f2;
+    --wait-bg:#eef2f6;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0d141c; --surface:#16212d; --surface-alt:#1b2938;
+      --text:#e8eff5; --dim:#94a7b8; --border:#2a3a4a;
+      --accent:#7fb0dd; --on-accent:#0d1b2a;
+      --buy:#ff8787; --on-buy:#2a0e12; --buy-bg:#38202a;
+      --sell:#4fd1a5; --on-sell:#06231a; --sell-bg:#12352c;
+      --wait-bg:#1e2e3f;
+    }
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font-family:"PingFang TC","PingFang SC","Microsoft JhengHei",system-ui,sans-serif;
+    padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+  }
+  button,select,summary,input:not([type="checkbox"],[type="radio"]){min-height:2.25rem;font:inherit}
+  button{cursor:pointer}
+  .num{font-family:ui-monospace,"SF Mono","Cascadia Mono",Menlo,monospace;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+  main{max-width:42rem;margin:0 auto;padding:1rem 1rem 6rem}
+  @media(min-width:640px){main{padding-left:1.5rem;padding-right:1.5rem}}
+  h1{font-size:1.25rem;margin:0}
+  h2{font-size:1.125rem;margin:0}
+  .head{display:flex;align-items:center;justify-content:space-between;gap:.75rem;margin-bottom:.75rem}
+  .col{display:flex;flex-direction:column;gap:1rem}
+  .summary{font-size:.875rem;line-height:1.6;color:var(--dim);margin:0}
+  .summary b{color:var(--text)}
+  .btn-accent{background:var(--accent);color:var(--on-accent);border:0;border-radius:.75rem;padding:.75rem 1rem;font-size:1rem;font-weight:700}
+  .btn-ghost{background:transparent;color:var(--text);border:1px solid var(--border);border-radius:.75rem;padding:.75rem 1.25rem;font-size:1rem;font-weight:500}
+  .btn-dashed{width:100%;background:transparent;border:2px dashed var(--accent);color:var(--accent);border-radius:1rem;padding:1rem;font-size:1rem;font-weight:700}
+  .card{background:var(--surface);border-radius:1rem;padding:1rem}
+  @media(min-width:640px){.card{padding:1.25rem}}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:.75rem;margin-top:.75rem}
+  .span2{grid-column:span 2}
+  @media(min-width:640px){.span2-sm1{grid-column:span 1}}
+  label{display:block;font-size:.875rem;font-weight:500;margin-bottom:.25rem}
+  .inp{width:100%;border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:.5rem;padding:.75rem;font-size:1rem;outline:none}
+  .inp:focus{border-color:var(--accent)}
+  .hint{font-size:.875rem;color:var(--dim);margin:.75rem 0 0;line-height:1.6}
+  .note{font-size:.75rem;color:var(--dim);line-height:1.7;margin:.5rem 0 0}
+  .error{margin:.75rem 0 0;border-radius:.5rem;padding:.5rem .75rem;font-size:.875rem;font-weight:500;background:var(--buy-bg);color:var(--buy)}
+  .rowbtns{display:flex;gap:.5rem;margin-top:1rem}
+  .rowbtns .grow{flex:1}
+  section h2.sym{font-size:1rem;margin:0 .25rem .5rem}
+  ul.rungs{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:.75rem}
+  li.rung{border-radius:1rem;padding:1rem;background:var(--surface)}
+  li.rung.action-buy{background:var(--buy-bg);box-shadow:inset 6px 0 0 var(--buy)}
+  li.rung.action-sell{background:var(--sell-bg);box-shadow:inset 6px 0 0 var(--sell)}
+  .rung-main{display:flex;flex-wrap:wrap;align-items:center;gap:.75rem}
+  .rung-info{flex:1;min-width:0}
+  .prices{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}
+  .price-big{white-space:nowrap;border-radius:.75rem;padding:.375rem .625rem;font-size:1.5rem;font-weight:800;line-height:1}
+  @media(min-width:640px){.price-big{font-size:1.625rem;padding:.375rem .75rem}}
+  .price-big.dashed-buy{border:2px dashed var(--buy);background:var(--surface);color:var(--buy)}
+  .price-big.dashed-sell{border:2px dashed var(--sell);background:var(--surface);color:var(--sell)}
+  .price-big.solid-buy{border:2px solid var(--buy);background:var(--buy);color:var(--on-buy)}
+  .price-big.solid-sell{border:2px solid var(--sell);background:var(--sell);color:var(--on-sell)}
+  .price-dim{white-space:nowrap;font-size:.9375rem;font-weight:500;color:var(--dim);opacity:.7}
+  .arrow{font-size:.875rem;color:var(--dim);opacity:.7}
+  .meta{margin-top:.5rem;display:flex;flex-wrap:wrap;align-items:center;gap:.25rem .5rem;font-size:.875rem;color:var(--dim)}
+  .badge{border-radius:999px;padding:.125rem .625rem;font-size:.8125rem;font-weight:800}
+  .badge.act-buy{background:var(--buy);color:var(--on-buy)}
+  .badge.act-sell{background:var(--sell);color:var(--on-sell)}
+  .badge.wait-buy{background:var(--buy-bg);color:var(--buy);font-weight:700}
+  .badge.wait-sell{background:var(--sell-bg);color:var(--sell);font-weight:700}
+  .next-btn{margin-left:auto;min-height:3.25rem;flex-shrink:0;border-radius:.75rem;padding:0 1rem;font-size:1rem;font-weight:700}
+  @media(min-width:640px){.next-btn{padding:0 1.25rem}}
+  .next-btn.act-buy{background:var(--buy);color:var(--on-buy);border:0}
+  .next-btn.act-sell{background:var(--sell);color:var(--on-sell);border:0}
+  .next-btn.wait-buy{background:transparent;border:2px solid var(--buy);color:var(--buy)}
+  .next-btn.wait-sell{background:transparent;border:2px solid var(--sell);color:var(--sell)}
+  .rung-tools{margin-top:.5rem;display:flex;align-items:center;justify-content:flex-end;gap:.25rem;font-size:.875rem;color:var(--dim)}
+  .tool-btn{background:transparent;border:0;border-radius:.5rem;padding:.375rem .75rem;color:var(--dim);font-size:.875rem}
+  .tool-btn.danger{color:var(--buy);font-weight:700}
+  details.card{padding:.75rem 1rem}
+  details.card summary{cursor:pointer;padding:.25rem 0;font-size:1rem;font-weight:700}
+  details.card summary .sum-note{font-size:.875rem;font-weight:500;color:var(--dim);margin-left:.5rem}
+  .preset{border-radius:999px;padding:.375rem .75rem;font-size:.875rem;font-weight:500;border:1px solid var(--border);background:transparent;color:var(--dim)}
+  .preset.on{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+  ul.txs{list-style:none;margin:0;padding:0}
+  ul.txs li{display:flex;flex-wrap:wrap;align-items:center;gap:.25rem .75rem;padding:.625rem 0;font-size:.875rem;border-top:1px solid var(--border)}
+  ul.txs li:first-child{border-top:0}
+  .tx-date{color:var(--dim)} .tx-buy{color:var(--buy);font-weight:700} .tx-sell{color:var(--sell);font-weight:700}
+  .tx-dim{color:var(--dim)} .tx-small{font-size:.75rem;color:var(--dim)}
+  .profit-pos{color:var(--buy);font-weight:600} .profit-neg{color:var(--sell);font-weight:600}
+  .ml-auto{margin-left:auto}
+  .overlay{position:fixed;inset:0;z-index:50;display:flex;align-items:flex-end;justify-content:center}
+  @media(min-width:640px){.overlay{align-items:center}}
+  .backdrop{position:absolute;inset:0;background:rgba(0,0,0,.45);border:0;padding:0}
+  .sheet{position:relative;width:100%;max-width:28rem;max-height:92vh;overflow-y:auto;background:var(--surface);border-radius:1.5rem 1.5rem 0 0;padding:1.25rem;
+    padding-bottom:calc(1.25rem + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+  @media(min-width:640px){.sheet{border-radius:1.5rem}}
+  .sheet h2 .sub{font-size:1rem;font-weight:600;color:var(--dim);margin-left:.5rem}
+  .preview{margin-top:1rem;border-radius:.75rem;background:var(--surface-alt);padding:.75rem 1rem;font-size:.875rem;line-height:1.7}
+  .preview b.big{font-size:1rem}
+  .toast{position:fixed;left:1rem;right:1rem;z-index:60;max-width:28rem;margin:0 auto;background:var(--accent);color:var(--on-accent);
+    border-radius:.75rem;padding:.75rem 1rem;text-align:center;font-size:1rem;font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,.25);
+    bottom:calc(1rem + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+  .backup-btns{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.75rem}
+  .backup-btns button{flex:1;min-width:8rem}
+  .btn-danger{background:transparent;border:1px solid var(--buy);color:var(--buy);border-radius:.75rem;padding:.75rem 1rem;font-size:1rem;font-weight:700}
+  .btn-danger-solid{background:var(--buy);color:var(--on-buy);border:0;border-radius:.75rem;padding:.75rem 1.25rem;font-size:1rem;font-weight:700}
+  .btn-danger-solid:disabled{opacity:.4;cursor:not-allowed}
+</style>
+</head>
+<body>
+<main>
+  <div class="head">
+    <h1>股票網格買賣紀錄</h1>
+    <button type="button" class="btn-accent" id="add-top-btn">＋ 新增格子</button>
+  </div>
+  <div id="app" class="col"></div>
+  <p class="note" style="margin-top:1rem">紀錄只存在這台裝置的瀏覽器裡，換裝置或清除瀏覽器資料前請先匯出備份。本工具只記錄，不會自動下單。</p>
+</main>
+<div id="modal-root"></div>
+<div id="toast-root"></div>
+<input type="file" id="import-file" accept="application/json,.json" hidden />
+<script>
+"use strict";
+/* 股票網格買賣紀錄（淨利版・網頁版）
+   每一格只有一個大按鈕，點下去就走下一步：
+     待掛買單 →（已掛買單）→ 買單掛著，等成交 →（買到了，key 實際成交價）→
+     待掛賣單 →（已掛賣單）→ 賣單掛著，等成交 →（賣掉了，key 實際成交價）→ 回到待掛買單
+   獲利以扣除手續費與交易稅後的淨利結算。資料存在瀏覽器 localStorage。 */
+
+var STORAGE_KEY = "stock-grid-net-v1";
+var STATES = ["need_buy", "sold_need_buy", "buy_placed", "need_sell", "sell_placed"];
+var NEXT_BUTTON = {
+  need_buy: "已掛買單", sold_need_buy: "已掛買單", buy_placed: "買到了",
+  need_sell: "已掛賣單", sell_placed: "賣掉了"
+};
+
+function defaultSettings() {
+  return { feeRate: 0.001425, feeDiscount: 1, minFee: 20, taxRate: 0.001 };
+}
+function blankState() {
+  return {
+    version: 1,
+    settings: defaultSettings(),
+    rungs: [],
+    transactions: [],
+    nextRungId: 1,
+    nextTxId: 1,
+    lastAdd: null
+  };
+}
+
+var state = loadState();
+var addAt = null;            // null | "top" | "bottom"
+var fillRungId = null;
+var confirmingDeleteRungId = null;
+var confirmingDeleteTxId = null;
+var pendingImport = null;
+var clearStep = false;
+var toastTimer = null;
+
+function loadState() {
+  try {
+    var raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return blankState();
+    var parsed = JSON.parse(raw);
+    var clean = sanitizeState(parsed);
+    return clean || blankState();
+  } catch (e) {
+    return blankState();
+  }
+}
+function saveState() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) { /* 儲存空間不足時靜默 */ }
+}
+
+/* ---------- 資料驗證（載入與匯入共用） ---------- */
+function isNum(v) { return typeof v === "number" && isFinite(v); }
+function sanitizeState(data) {
+  if (!data || typeof data !== "object" || Array.isArray(data)) return null;
+  if (data.version !== 1) return null;
+  if (!Array.isArray(data.rungs) || !Array.isArray(data.transactions)) return null;
+  var s = data.settings;
+  if (!s || !isNum(s.feeRate) || !isNum(s.feeDiscount) || !isNum(s.minFee) || !isNum(s.taxRate)) return null;
+  if (s.feeRate < 0 || s.feeRate > 0.1 || s.feeDiscount <= 0 || s.feeDiscount > 1 ||
+      s.minFee < 0 || s.minFee > 100000 || s.taxRate < 0 || s.taxRate > 0.1) return null;
+  var out = blankState();
+  out.settings = { feeRate: s.feeRate, feeDiscount: s.feeDiscount, minFee: s.minFee, taxRate: s.taxRate };
+  var maxRungId = 0, maxTxId = 0;
+  for (var i = 0; i < data.rungs.length; i++) {
+    var r = data.rungs[i];
+    if (!r || !isNum(r.id) || typeof r.symbol !== "string" || !r.symbol.trim() ||
+        !isNum(r.buyPrice) || !isNum(r.sellPrice) || !isNum(r.spacing) || !isNum(r.qty) ||
+        STATES.indexOf(r.state) < 0) return null;
+    out.rungs.push({
+      id: r.id, symbol: r.symbol.trim().slice(0, 30),
+      buyPrice: r.buyPrice, sellPrice: r.sellPrice, spacing: r.spacing, qty: r.qty,
+      state: r.state,
+      cycleCount: isNum(r.cycleCount) && r.cycleCount >= 0 ? Math.floor(r.cycleCount) : 0,
+      prevState: STATES.indexOf(r.prevState) >= 0 ? r.prevState : null,
+      lastTxId: isNum(r.lastTxId) ? r.lastTxId : null
+    });
+    if (r.id > maxRungId) maxRungId = r.id;
+  }
+  for (var j = 0; j < data.transactions.length; j++) {
+    var t = data.transactions[j];
+    if (!t || !isNum(t.id) || !isNum(t.rungId) || typeof t.symbol !== "string" ||
+        (t.side !== "buy" && t.side !== "sell") || !isNum(t.price) || !isNum(t.qty) ||
+        typeof t.fillDate !== "string") return null;
+    out.transactions.push({
+      id: t.id, rungId: t.rungId, symbol: t.symbol.slice(0, 30), side: t.side,
+      price: t.price, qty: t.qty,
+      fee: isNum(t.fee) ? t.fee : null,
+      tax: isNum(t.tax) ? t.tax : null,
+      fillDate: t.fillDate.slice(0, 10),
+      cycle: isNum(t.cycle) ? t.cycle : 1,
+      realizedProfit: isNum(t.realizedProfit) ? t.realizedProfit : null,
+      feeStatus: t.feeStatus === "partial" ? "partial" : "included",
+      basis: t.basis === "planned" ? "planned" : "actual",
+      pairedBuyTxId: isNum(t.pairedBuyTxId) ? t.pairedBuyTxId : null
+    });
+    if (t.id > maxTxId) maxTxId = t.id;
+  }
+  out.nextRungId = Math.max(isNum(data.nextRungId) ? data.nextRungId : 1, maxRungId + 1);
+  out.nextTxId = Math.max(isNum(data.nextTxId) ? data.nextTxId : 1, maxTxId + 1);
+  if (data.lastAdd && typeof data.lastAdd.symbol === "string" &&
+      isNum(data.lastAdd.spacing) && isNum(data.lastAdd.qty)) {
+    out.lastAdd = { symbol: data.lastAdd.symbol.slice(0, 30), spacing: data.lastAdd.spacing, qty: data.lastAdd.qty };
+  }
+  return out;
+}
+
+/* ---------- 工具 ---------- */
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, function (c) {
+    return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+  });
+}
+function fmt(n) { return n.toLocaleString("zh-TW", { maximumFractionDigits: 4 }); }
+function fmtMoney(n) { return "NT$" + Math.round(n).toLocaleString("zh-TW"); }
+function fmtProfit(n) {
+  if (n === 0) return "NT$0";
+  return (n > 0 ? "+" : "−") + "NT$" + Math.abs(Math.round(n)).toLocaleString("zh-TW");
+}
+function round2(n) { return Math.round(n * 100) / 100; }
+function round4(n) { return Math.round(n * 10000) / 10000; }
+function todayLocal() {
+  var d = new Date();
+  function pad(v) { return String(v).padStart(2, "0"); }
+  return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+}
+function parseNum(s) {
+  if (s == null || String(s).trim() === "") return null;
+  var n = Number(s);
+  return isFinite(n) ? n : null;
+}
+/* 費用公式：手續費 = max（最低， floor（金額 × 費率 × 折扣）），交易稅 = floor（賣出金額 × 稅率）。1 張 = 1000 股。 */
+function calcFee(amount, s) { return Math.max(s.minFee, Math.floor(amount * s.feeRate * s.feeDiscount)); }
+function calcTax(amount, s) { return Math.floor(amount * s.taxRate); }
+
+function needsAction(r) {
+  return r.state === "need_buy" || r.state === "sold_need_buy" || r.state === "need_sell";
+}
+function isBuySide(r) {
+  return r.state === "need_buy" || r.state === "sold_need_buy" || r.state === "buy_placed";
+}
+function findRung(id) {
+  for (var i = 0; i < state.rungs.length; i++) if (state.rungs[i].id === id) return state.rungs[i];
+  return null;
+}
+/* 目前這一輪的買進成交（持有中才有），賣出結算與含費成本用它。 */
+function holdingBuyTx(rung) {
+  if (rung.state !== "need_sell" && rung.state !== "sell_placed") return null;
+  var cycle = rung.cycleCount + 1, found = null;
+  state.transactions.forEach(function (t) {
+    if (t.rungId === rung.id && t.side === "buy" && t.cycle === cycle) {
+      if (!found || t.id > found.id) found = t;
+    }
+  });
+  return found;
+}
+function hideToast() {
+  document.getElementById("toast-root").innerHTML = "";
+  if (toastTimer) clearTimeout(toastTimer);
+}
+function showToast(msg) {
+  var root = document.getElementById("toast-root");
+  root.innerHTML = '<div class="toast" role="status">' + esc(msg) + "</div>";
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () { root.innerHTML = ""; }, 6000);
+}
+
+/* ---------- 畫面 ---------- */
+function priceTag(rung, side) {
+  var buySide = isBuySide(rung);
+  var label = side === "buy" ? "買" : "賣";
+  var price = side === "buy" ? rung.buyPrice : rung.sellPrice;
+  var emphasized = (side === "buy") === buySide;
+  if (!emphasized) {
+    var bought = side === "buy" && !buySide;
+    return '<span class="price-dim num">' + (bought ? "✓ " : "") + label + " " + fmt(price) + "</span>";
+  }
+  var cls = needsAction(rung)
+    ? (buySide ? "dashed-buy" : "dashed-sell")
+    : (buySide ? "solid-buy" : "solid-sell");
+  return '<span class="price-big num ' + cls + '">' + label + " " + fmt(price) + "</span>";
+}
+
+function rungRowHtml(rung) {
+  var action = needsAction(rung);
+  var buySide = isBuySide(rung);
+  var side = buySide ? "buy" : "sell";
+  var buyTx = holdingBuyTx(rung);
+  var meta = "";
+  if (action) {
+    meta += '<span class="badge act-' + side + '">' + (buySide ? "要掛買單" : "要掛賣單") + "</span>";
+  } else {
+    meta += '<span class="badge wait-' + side + '">' + (buySide ? "等買成交" : "等賣成交") + "</span>";
+  }
+  meta += '<span class="num">' + fmt(rung.qty) + " 張</span>";
+  if (buyTx) {
+    meta += '<span class="num">・實際買價 ' + fmt(buyTx.price) + "・含費成本 " +
+      fmtMoney(buyTx.price * buyTx.qty * 1000 + (buyTx.fee || 0)) + "</span>";
+  }
+  if (rung.cycleCount > 0) meta += "<span>・已完成 " + rung.cycleCount + " 輪</span>";
+
+  var tools;
+  if (confirmingDeleteRungId === rung.id) {
+    tools = "<span>確定刪除這一格？成交紀錄也會一起刪。</span>" +
+      '<button type="button" class="tool-btn danger" data-action="delete-rung" data-id="' + rung.id +
+      '" aria-label="確定刪除 ' + esc(rung.symbol) + " 買 " + fmt(rung.buyPrice) + ' 這一格">刪除</button>' +
+      '<button type="button" class="tool-btn" data-action="cancel-delete-rung">取消</button>';
+  } else {
+    tools = (rung.prevState != null
+      ? '<button type="button" class="tool-btn" data-action="undo" data-id="' + rung.id +
+        '" aria-label="復原 ' + esc(rung.symbol) + " 買 " + fmt(rung.buyPrice) + ' 這一格的上一步">復原上一步</button>'
+      : "") +
+      '<button type="button" class="tool-btn" data-action="confirm-delete-rung" data-id="' + rung.id +
+      '" aria-label="刪除 ' + esc(rung.symbol) + " 買 " + fmt(rung.buyPrice) + ' 這一格">刪除</button>';
+  }
+
+  return '<li class="rung' + (action ? " action-" + side : "") + '">' +
+    '<div class="rung-main"><div class="rung-info">' +
+      '<div class="prices">' + priceTag(rung, "buy") +
+        '<span class="arrow" aria-hidden="true">→</span>' + priceTag(rung, "sell") + "</div>" +
+      '<div class="meta">' + meta + "</div>" +
+    "</div>" +
+    '<button type="button" class="next-btn ' + (action ? "act-" : "wait-") + side +
+      '" data-action="advance" data-id="' + rung.id +
+      '" aria-label="' + esc(rung.symbol) + " 買 " + fmt(rung.buyPrice) + " 賣 " + fmt(rung.sellPrice) +
+      "：" + NEXT_BUTTON[rung.state] + '">' + NEXT_BUTTON[rung.state] + "</button>" +
+    "</div>" +
+    '<div class="rung-tools">' + tools + "</div>" +
+  "</li>";
+}
+
+function addFormDefaults() {
+  var last = state.lastAdd;
+  var symbol = last ? last.symbol : (state.rungs.length ? state.rungs[0].symbol : "");
+  var spacing = last ? String(last.spacing) : "";
+  var qty = last ? String(last.qty) : "1";
+  var price = "";
+  if (symbol && last) {
+    var buys = state.rungs.filter(function (r) { return r.symbol === symbol; })
+      .map(function (r) { return r.buyPrice; });
+    if (buys.length) {
+      var suggested = round4(Math.min.apply(null, buys) - last.spacing);
+      if (suggested > 0) price = String(suggested);
+    }
+  }
+  return { symbol: symbol, spacing: spacing, qty: qty, price: price };
+}
+
+function addFormHtml(showCancel) {
+  var d = addFormDefaults();
+  return '<form class="card" id="add-form" aria-label="新增格子">' +
+    "<h2>新增格子</h2>" +
+    '<div class="grid2">' +
+      '<div class="span2 span2-sm1"><label for="add-symbol">股票代號</label>' +
+        '<input class="inp" id="add-symbol" placeholder="例：00631L" value="' + esc(d.symbol) + '" autocomplete="off" /></div>' +
+      '<div><label for="add-spacing">間距</label>' +
+        '<input class="inp num" id="add-spacing" type="number" inputmode="decimal" step="any" placeholder="例：1 或 0.5" value="' + esc(d.spacing) + '" /></div>' +
+      '<div><label for="add-highest">最高買價</label>' +
+        '<input class="inp num" id="add-highest" type="number" inputmode="decimal" step="any" placeholder="例：22" value="' + esc(d.price) + '" /></div>' +
+      '<div><label for="add-lowest">最低買價</label>' +
+        '<input class="inp num" id="add-lowest" type="number" inputmode="decimal" step="any" placeholder="例：18" value="' + esc(d.price) + '" /></div>' +
+      '<div><label for="add-qty">每格張數</label>' +
+        '<input class="inp num" id="add-qty" type="number" inputmode="decimal" step="any" value="' + esc(d.qty) + '" /></div>' +
+      '<div><label for="add-initial">起始狀態</label>' +
+        '<select class="inp" id="add-initial">' +
+          '<option value="need_buy">待掛買單</option>' +
+          '<option value="need_sell">已買進，待掛賣單</option>' +
+        "</select></div>" +
+    "</div>" +
+    '<p class="hint" id="add-preview">賣價自動用買價＋間距。只想加一格，最高和最低買價填一樣就好。</p>' +
+    '<p class="error" id="add-error" role="alert" hidden></p>' +
+    '<div class="rowbtns">' +
+      '<button type="submit" class="btn-accent grow">新增</button>' +
+      (showCancel ? '<button type="button" class="btn-ghost" data-action="close-add">取消</button>' : "") +
+    "</div></form>";
+}
+
+function feeSettingsHtml() {
+  var s = state.settings;
+  var feePct = round4(s.feeRate * 100);
+  var zhe = Math.round(s.feeDiscount * 10 * 100) / 100;
+  var taxPct = round4(s.taxRate * 100);
+  function preset(pct, label) {
+    return '<button type="button" class="preset' + (String(taxPct) === pct ? " on" : "") +
+      '" data-action="tax-preset" data-pct="' + pct + '">' + label + "</button>";
+  }
+  return '<details class="card" id="fee-details">' +
+    "<summary>費用設定" +
+      '<span class="sum-note num">手續費 ' + fmt(feePct) + "%" +
+      (s.feeDiscount < 1 ? "・" + fmt(zhe) + " 折" : "") +
+      "・最低 " + fmtMoney(s.minFee) + "・交易稅 " + fmt(taxPct) + "%</span></summary>" +
+    '<form id="fee-form" aria-label="費用設定"><div class="grid2">' +
+      '<div><label for="set-fee-rate">手續費率（%）</label>' +
+        '<input class="inp num" id="set-fee-rate" type="number" inputmode="decimal" step="any" value="' + feePct + '" /></div>' +
+      '<div><label for="set-discount">手續費折扣（折）</label>' +
+        '<input class="inp num" id="set-discount" type="number" inputmode="decimal" step="any" placeholder="例：6＝六折，10＝無折扣" value="' + zhe + '" /></div>' +
+      '<div><label for="set-min-fee">最低手續費（NT$）</label>' +
+        '<input class="inp num" id="set-min-fee" type="number" inputmode="numeric" step="1" value="' + s.minFee + '" /></div>' +
+      '<div><label for="set-tax-rate">交易稅率（%）</label>' +
+        '<input class="inp num" id="set-tax-rate" type="number" inputmode="decimal" step="any" value="' + taxPct + '" /></div>' +
+    "</div>" +
+    '<div style="margin-top:.75rem;display:flex;flex-wrap:wrap;align-items:center;gap:.5rem">' +
+      '<span style="font-size:.875rem;color:var(--dim)">交易稅常用：</span>' +
+      preset("0.1", "ETF 0.1%") + preset("0.3", "股票 0.3%") + preset("0.15", "現股當沖 0.15%") +
+    "</div>" +
+    '<p class="note">手續費＝成交金額 × 費率 × 折扣（捨去至整數，不低於最低手續費）；交易稅＝賣出金額 × 稅率（捨去至整數）。改設定只影響之後記錄的成交，不會重算舊紀錄。</p>' +
+    '<p class="error" id="fee-error" role="alert" hidden></p>' +
+    '<button type="submit" class="btn-accent" style="width:100%;margin-top:1rem">儲存費用設定</button>' +
+    "</form></details>";
+}
+
+function historyHtml() {
+  var txs = state.transactions.slice().sort(function (a, b) { return b.id - a.id; });
+  if (!txs.length) return "";
+  var shown = txs.slice(0, 200);
+  var items = shown.map(function (t) {
+    var html = '<li><span class="num tx-date">' + esc(t.fillDate) + "</span>" +
+      '<span class="' + (t.side === "buy" ? "tx-buy" : "tx-sell") + '">' + (t.side === "buy" ? "買" : "賣") + "</span>" +
+      '<span class="num" style="font-weight:600">' + esc(t.symbol) + " " + fmt(t.price) + " × " + fmt(t.qty) + " 張</span>";
+    if (t.fee != null) html += '<span class="num tx-dim">手續費 ' + fmtMoney(t.fee) + "</span>";
+    if (t.side === "sell" && t.tax != null) html += '<span class="num tx-dim">交易稅 ' + fmtMoney(t.tax) + "</span>";
+    if (t.side === "sell" && t.realizedProfit != null) {
+      var cls = t.realizedProfit > 0 ? "profit-pos" : t.realizedProfit < 0 ? "profit-neg" : "tx-dim";
+      html += '<span class="num ' + cls + '">淨利 ' + fmtProfit(t.realizedProfit) + "</span>";
+    }
+    if (t.side === "sell" && t.basis === "planned") html += '<span class="tx-small">（成本以計畫買價計）</span>';
+    else if (t.side === "sell" && t.feeStatus === "partial") html += '<span class="tx-small">（未含買入手續費）</span>';
+    html += '<span class="ml-auto">';
+    if (confirmingDeleteTxId === t.id) {
+      html += '<button type="button" class="tool-btn danger" data-action="delete-tx" data-id="' + t.id +
+        '" aria-label="確定刪除成交紀錄 ' + esc(t.fillDate) + " " + esc(t.symbol) + " " + fmt(t.price) + '">確定刪除</button>' +
+        '<button type="button" class="tool-btn" data-action="cancel-delete-tx">取消</button>';
+    } else {
+      html += '<button type="button" class="tool-btn" data-action="confirm-delete-tx" data-id="' + t.id +
+        '" aria-label="刪除成交紀錄 ' + esc(t.fillDate) + " " + esc(t.symbol) + " " +
+        (t.side === "buy" ? "買" : "賣") + " " + fmt(t.price) + '">刪除</button>';
+    }
+    return html + "</span></li>";
+  }).join("");
+  return '<details class="card" id="history-details"><summary>成交紀錄（' + txs.length + ' 筆）</summary>' +
+    '<ul class="txs">' + items + "</ul>" +
+    (txs.length > shown.length
+      ? '<p class="note">只顯示最近 ' + shown.length + " 筆，共 " + txs.length + " 筆。</p>" : "") +
+    "</details>";
+}
+
+function backupHtml() {
+  return '<details class="card" id="backup-details"><summary>備份與資料</summary>' +
+    '<p class="note">紀錄只存在這台裝置的瀏覽器裡。換裝置、換瀏覽器或清除瀏覽器資料前，先匯出備份，再到新裝置匯入。</p>' +
+    '<div class="backup-btns">' +
+      '<button type="button" class="btn-ghost" data-action="export">匯出備份</button>' +
+      '<button type="button" class="btn-ghost" data-action="import">匯入備份</button>' +
+      '<button type="button" class="btn-danger" data-action="clear-all">清除全部紀錄</button>' +
+    "</div></details>";
+}
+
+function render() {
+  var app = document.getElementById("app");
+  var openDetails = {};
+  ["fee-details", "history-details", "backup-details"].forEach(function (id) {
+    var el = document.getElementById(id);
+    if (el && el.open) openDetails[id] = true;
+  });
+
+  var html = "";
+  if (!state.rungs.length) {
+    html += '<p style="margin:0;line-height:1.7">還沒有格子。先新增：例如買 22 → 賣 23，買到了就提醒你掛賣單，賣掉了再提醒你掛回買單。</p>';
+    html += addFormHtml(false);
+    html += '<button type="button" class="btn-dashed" data-action="focus-add" aria-label="在清單下方新增格子">＋ 新增格子</button>';
+    html += feeSettingsHtml();
+    html += backupHtml();
+  } else {
+    var needBuy = state.rungs.filter(function (r) {
+      return r.state === "need_buy" || r.state === "sold_need_buy";
+    }).length;
+    var needSell = state.rungs.filter(function (r) { return r.state === "need_sell"; }).length;
+    var holdingQty = state.rungs.filter(function (r) {
+      return r.state === "need_sell" || r.state === "sell_placed";
+    }).reduce(function (sum, r) { return sum + r.qty; }, 0);
+    var cycles = state.rungs.reduce(function (sum, r) { return sum + r.cycleCount; }, 0);
+    var sells = state.transactions.filter(function (t) { return t.side === "sell" && t.realizedProfit != null; });
+    var totalProfit = sells.reduce(function (sum, t) { return sum + t.realizedProfit; }, 0);
+    var feesComplete = sells.every(function (t) { return t.feeStatus === "included" && t.basis === "actual"; });
+
+    html += '<p class="summary num">待掛買 <b>' + needBuy + "</b> 格・待掛賣 <b>" + needSell +
+      "</b> 格・持有 <b>" + fmt(holdingQty) + "</b> 張・已完成 <b>" + cycles +
+      "</b> 輪・累計淨利 <b>" + (sells.length ? fmtProfit(totalProfit) : "—") +
+      "</b>（已扣手續費及交易稅" +
+      (sells.length && !feesComplete ? "，部分紀錄未含買入手續費" : "") + "）</p>";
+
+    if (addAt === "top") html += addFormHtml(true);
+
+    var groups = [], bySymbol = {};
+    state.rungs.forEach(function (r) {
+      if (!bySymbol[r.symbol]) { bySymbol[r.symbol] = []; groups.push(r.symbol); }
+      bySymbol[r.symbol].push(r);
+    });
+    groups.forEach(function (symbol) {
+      var list = bySymbol[symbol].slice().sort(function (a, b) {
+        var act = Number(needsAction(b)) - Number(needsAction(a));
+        return act !== 0 ? act : b.buyPrice - a.buyPrice;
+      });
+      html += '<section aria-label="' + esc(symbol) + '"><h2 class="sym num">' + esc(symbol) +
+        '</h2><ul class="rungs">' + list.map(rungRowHtml).join("") + "</ul></section>";
+    });
+
+    if (addAt === "bottom") html += addFormHtml(true);
+    else if (addAt === null) {
+      html += '<button type="button" class="btn-dashed" data-action="open-add-bottom" aria-label="在清單下方新增格子">＋ 新增格子</button>';
+    }
+
+    html += historyHtml();
+    html += feeSettingsHtml();
+    html += backupHtml();
+  }
+  app.innerHTML = html;
+  Object.keys(openDetails).forEach(function (id) {
+    var el = document.getElementById(id);
+    if (el) el.open = true;
+  });
+  bindForms();
+  updateAddPreview();
+}
+
+/* ---------- 新增格子 ---------- */
+function addPreviewPrices() {
+  var hi = parseNum(document.getElementById("add-highest").value);
+  var lo = parseNum(document.getElementById("add-lowest").value);
+  var sp = parseNum(document.getElementById("add-spacing").value);
+  if (hi == null || lo == null || sp == null || sp <= 0 || hi < lo) return null;
+  var count = Math.floor((hi - lo) / sp + 1e-9) + 1;
+  var prices = [];
+  for (var i = 0; i < count; i++) prices.push(round4(hi - i * sp));
+  return { prices: prices, spacing: sp };
+}
+function updateAddPreview() {
+  var el = document.getElementById("add-preview");
+  if (!el) return;
+  var p = addPreviewPrices();
+  el.textContent = p
+    ? "將新增 " + p.prices.length + " 格：" + p.prices.slice(0, 5).map(function (buy) {
+        return "買 " + fmt(buy) + " → 賣 " + fmt(round4(buy + p.spacing));
+      }).join("、") + (p.prices.length > 5 ? " …" : "")
+    : "賣價自動用買價＋間距。只想加一格，最高和最低買價填一樣就好。";
+}
+function submitAdd(e) {
+  e.preventDefault();
+  var errEl = document.getElementById("add-error");
+  function fail(msg) { errEl.textContent = msg; errEl.hidden = false; }
+  var symbol = document.getElementById("add-symbol").value.trim();
+  var hi = parseNum(document.getElementById("add-highest").value);
+  var lo = parseNum(document.getElementById("add-lowest").value);
+  var sp = parseNum(document.getElementById("add-spacing").value);
+  var qty = parseNum(document.getElementById("add-qty").value);
+  var initial = document.getElementById("add-initial").value;
+  if (!symbol) return fail("請輸入股票代號");
+  if (hi == null || hi <= 0) return fail("請輸入最高買價");
+  if (lo == null || lo <= 0) return fail("請輸入最低買價");
+  if (hi < lo) return fail("最高買價不能低於最低買價");
+  if (sp == null || sp <= 0) return fail("請輸入間距（賣價＝買價＋間距）");
+  if (qty == null || qty <= 0) return fail("每格張數需大於 0");
+  var p = addPreviewPrices();
+  if (p.prices.length > 200) {
+    return fail("這樣會產生 " + p.prices.length + " 格，太多了，請加大間距或縮小範圍");
+  }
+  var existing = {};
+  state.rungs.forEach(function (r) {
+    if (r.symbol === symbol) existing[r.buyPrice] = true;
+  });
+  var dup = p.prices.filter(function (buy) { return existing[buy]; });
+  var fresh = p.prices.filter(function (buy) { return !existing[buy]; });
+  if (!fresh.length) {
+    return fail("買 " + dup.map(fmt).join("、") + " 已經有這一格了，請調整最高／最低買價避開重複的格子");
+  }
+  fresh.forEach(function (buy) {
+    state.rungs.push({
+      id: state.nextRungId++, symbol: symbol,
+      buyPrice: buy, sellPrice: round4(buy + sp), spacing: sp, qty: qty,
+      state: initial === "need_sell" ? "need_sell" : "need_buy",
+      cycleCount: 0, prevState: null, lastTxId: null
+    });
+  });
+  state.lastAdd = { symbol: symbol, spacing: sp, qty: qty };
+  addAt = null;
+  saveState();
+  render();
+  var msg = fresh.length === 1 ? "已新增 1 格" : "已新增 " + fresh.length + " 格";
+  if (dup.length) msg += "（買 " + dup.map(fmt).join("、") + " 已存在，跳過）";
+  showToast(msg);
+}
+
+/* ---------- 費用設定 ---------- */
+function submitFeeSettings(e) {
+  e.preventDefault();
+  var errEl = document.getElementById("fee-error");
+  function fail(msg) { errEl.textContent = msg; errEl.hidden = false; }
+  var fr = parseNum(document.getElementById("set-fee-rate").value);
+  var dz = parseNum(document.getElementById("set-discount").value);
+  var mf = parseNum(document.getElementById("set-min-fee").value);
+  var tr = parseNum(document.getElementById("set-tax-rate").value);
+  if (fr == null || fr < 0 || fr > 10) return fail("手續費率請填 0–10（%）");
+  if (dz == null || dz <= 0 || dz > 10) return fail("折扣請填大於 0、最多 10 折");
+  if (mf == null || mf < 0) return fail("最低手續費請填 0 以上的金額");
+  if (tr == null || tr < 0 || tr > 10) return fail("交易稅率請填 0–10（%）");
+  state.settings = { feeRate: fr / 100, feeDiscount: dz / 10, minFee: mf, taxRate: tr / 100 };
+  saveState();
+  render();
+  showToast("費用設定已儲存，之後的成交會用新設定計算");
+}
+
+function bindForms() {
+  var addForm = document.getElementById("add-form");
+  if (addForm) {
+    addForm.addEventListener("submit", submitAdd);
+    ["add-highest", "add-lowest", "add-spacing"].forEach(function (id) {
+      document.getElementById(id).addEventListener("input", updateAddPreview);
+    });
+  }
+  var feeForm = document.getElementById("fee-form");
+  if (feeForm) feeForm.addEventListener("submit", submitFeeSettings);
+}
+
+/* ---------- 接力動作 ---------- */
+function advanceRung(rung) {
+  if (needsAction(rung)) {
+    rung.prevState = rung.state;
+    rung.lastTxId = null;
+    rung.state = rung.state === "need_sell" ? "sell_placed" : "buy_placed";
+    saveState();
+    render();
+    showToast(rung.state === "sell_placed"
+      ? "賣單 " + fmt(rung.sellPrice) + " 已掛，等成交"
+      : "買單 " + fmt(rung.buyPrice) + " 已掛，等成交");
+  } else {
+    openFillSheet(rung);
+  }
+}
+function undoRung(rung) {
+  if (rung.prevState == null) return;
+  if (rung.lastTxId != null) {
+    state.transactions = state.transactions.filter(function (t) { return t.id !== rung.lastTxId; });
+  }
+  rung.cycleCount = state.transactions.filter(function (t) {
+    return t.rungId === rung.id && t.side === "sell";
+  }).length;
+  rung.state = rung.prevState;
+  rung.prevState = null;
+  rung.lastTxId = null;
+  saveState();
+  render();
+  showToast("已復原上一步");
+}
+function deleteRung(rung) {
+  state.transactions = state.transactions.filter(function (t) { return t.rungId !== rung.id; });
+  state.rungs = state.rungs.filter(function (r) { return r.id !== rung.id; });
+  confirmingDeleteRungId = null;
+  saveState();
+  render();
+  showToast("這一格已刪除");
+}
+function deleteTx(tx) {
+  var rung = findRung(tx.rungId);
+  state.transactions = state.transactions.filter(function (t) { return t.id !== tx.id; });
+  var reverted = false;
+  if (rung) {
+    rung.cycleCount = state.transactions.filter(function (t) {
+      return t.rungId === rung.id && t.side === "sell";
+    }).length;
+    if (rung.lastTxId === tx.id && rung.prevState != null) {
+      rung.state = rung.prevState;
+      rung.prevState = null;
+      rung.lastTxId = null;
+      reverted = true;
+    }
+  }
+  confirmingDeleteTxId = null;
+  saveState();
+  render();
+  showToast(reverted ? "紀錄已刪除，格子回到成交前" : "紀錄已刪除");
+}
+
+/* ---------- 成交小表單 ---------- */
+var fillTouched = { fee: false, tax: false };
+function openFillSheet(rung) {
+  hideToast();
+  fillRungId = rung.id;
+  fillTouched = { fee: false, tax: false };
+  var side = rung.state === "buy_placed" ? "buy" : "sell";
+  var planned = side === "buy" ? rung.buyPrice : rung.sellPrice;
+  var root = document.getElementById("modal-root");
+  root.innerHTML =
+    '<div class="overlay">' +
+      '<button type="button" class="backdrop" data-action="close-modal" aria-label="關閉成交表單"></button>' +
+      '<form class="sheet" id="fill-form" role="dialog" aria-modal="true" aria-label="' +
+        (side === "buy" ? "記錄買進成交" : "記錄賣出成交") + '">' +
+        '<h2><span style="color:var(--' + side + ')">' + (side === "buy" ? "買到了" : "賣掉了") + "</span>" +
+          '<span class="sub num">' + esc(rung.symbol) + " 買 " + fmt(rung.buyPrice) +
+          " → 賣 " + fmt(rung.sellPrice) + "</span></h2>" +
+        '<div class="grid2">' +
+          '<div><label for="fill-price">實際成交價</label>' +
+            '<input class="inp num" id="fill-price" type="number" inputmode="decimal" step="any" style="font-size:1.125rem;font-weight:700" value="' + planned + '" /></div>' +
+          '<div><label for="fill-qty">成交張數</label>' +
+            '<input class="inp num" id="fill-qty" type="number" inputmode="decimal" step="any" value="' + rung.qty + '" /></div>' +
+          '<div><label for="fill-date">成交日期</label>' +
+            '<input class="inp num" id="fill-date" type="date" value="' + todayLocal() + '" /></div>' +
+          '<div><label for="fill-fee">手續費（NT$）</label>' +
+            '<input class="inp num" id="fill-fee" type="number" inputmode="numeric" step="1" /></div>' +
+          (side === "sell"
+            ? '<div><label for="fill-tax">交易稅（NT$）</label>' +
+              '<input class="inp num" id="fill-tax" type="number" inputmode="numeric" step="1" /></div>'
+            : "") +
+        "</div>" +
+        '<div class="preview num" id="fill-preview"></div>' +
+        '<p class="note">手續費' + (side === "sell" ? "與交易稅" : "") +
+          "依費用設定自動計算；若與券商對帳單不同，直接改金額即可。</p>" +
+        '<p class="error" id="fill-error" role="alert" hidden></p>' +
+        '<div class="rowbtns">' +
+          '<button type="submit" class="grow" style="border:0;border-radius:.75rem;padding:.875rem 1.25rem;font-size:1rem;font-weight:700;background:var(--' +
+            side + ");color:var(--on-" + side + ')">' +
+            (side === "buy" ? "確認買進成交" : "確認賣出成交") + "</button>" +
+          '<button type="button" class="btn-ghost" data-action="close-modal">取消</button>' +
+        "</div>" +
+      "</form></div>";
+  ["fill-price", "fill-qty"].forEach(function (id) {
+    document.getElementById(id).addEventListener("input", updateFillPreview);
+  });
+  document.getElementById("fill-fee").addEventListener("input", function () {
+    fillTouched.fee = true; updateFillPreview();
+  });
+  var taxEl = document.getElementById("fill-tax");
+  if (taxEl) taxEl.addEventListener("input", function () {
+    fillTouched.tax = true; updateFillPreview();
+  });
+  document.getElementById("fill-form").addEventListener("submit", submitFill);
+  updateFillPreview();
+}
+function fillValues() {
+  var rung = findRung(fillRungId);
+  var side = rung.state === "buy_placed" ? "buy" : "sell";
+  var price = parseNum(document.getElementById("fill-price").value);
+  var qty = parseNum(document.getElementById("fill-qty").value);
+  var amount = price != null && qty != null ? price * qty * 1000 : null;
+  return { rung: rung, side: side, price: price, qty: qty, amount: amount };
+}
+function updateFillPreview() {
+  var v = fillValues();
+  var feeEl = document.getElementById("fill-fee");
+  var taxEl = document.getElementById("fill-tax");
+  if (!fillTouched.fee) feeEl.value = v.amount != null ? calcFee(v.amount, state.settings) : "";
+  if (taxEl && !fillTouched.tax) taxEl.value = v.amount != null ? calcTax(v.amount, state.settings) : "";
+  var fee = parseNum(feeEl.value);
+  var tax = taxEl ? parseNum(taxEl.value) : null;
+  var el = document.getElementById("fill-preview");
+  if (v.amount == null) {
+    el.innerHTML = '<span style="color:var(--dim)">填入成交價與張數後自動計算費用</span>';
+    return;
+  }
+  if (v.side === "buy") {
+    el.innerHTML = "成交金額 " + fmtMoney(v.amount) + " ＋ 手續費 " +
+      (fee != null ? fmtMoney(fee) : "—") + "<br />含費成本 <b class=\"big\">" +
+      (fee != null ? fmtMoney(v.amount + fee) : "—") + "</b>";
+  } else {
+    var buyTx = holdingBuyTx(v.rung);
+    var costBasis = buyTx
+      ? buyTx.price * buyTx.qty * 1000 + (buyTx.fee || 0)
+      : v.rung.buyPrice * (v.qty != null ? v.qty : v.rung.qty) * 1000;
+    var net = fee != null && tax != null ? v.amount - fee - tax - costBasis : null;
+    var netCls = net != null && net > 0 ? "profit-pos" : net != null && net < 0 ? "profit-neg" : "";
+    el.innerHTML = "賣出金額 " + fmtMoney(v.amount) + " − 手續費 " +
+      (fee != null ? fmtMoney(fee) : "—") + " − 交易稅 " + (tax != null ? fmtMoney(tax) : "—") +
+      " − 買入成本（含費）" + fmtMoney(costBasis) +
+      (buyTx ? "" : "（以計畫買價估算）") +
+      "<br />本輪淨利 <b class=\"big " + netCls + "\">" +
+      (net != null ? fmtProfit(net) : "—") + "</b>";
+  }
+}
+function submitFill(e) {
+  e.preventDefault();
+  var v = fillValues();
+  var rung = v.rung;
+  var errEl = document.getElementById("fill-error");
+  function fail(msg) { errEl.textContent = msg; errEl.hidden = false; }
+  var date = document.getElementById("fill-date").value;
+  var fee = parseNum(document.getElementById("fill-fee").value);
+  var taxEl = document.getElementById("fill-tax");
+  var tax = taxEl ? parseNum(taxEl.value) : null;
+  if (v.price == null || v.price <= 0) return fail("請輸入實際成交價");
+  if (v.qty == null || v.qty <= 0) return fail("成交張數需大於 0");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return fail("請選擇成交日期");
+  if (fee == null || fee < 0) return fail("手續費請填 0 以上的金額");
+  if (v.side === "sell" && (tax == null || tax < 0)) return fail("交易稅請填 0 以上的金額");
+
+  var cycle = rung.cycleCount + 1;
+  var tx = {
+    id: state.nextTxId++, rungId: rung.id, symbol: rung.symbol, side: v.side,
+    price: v.price, qty: v.qty, fee: fee, tax: v.side === "sell" ? tax : null,
+    fillDate: date, cycle: cycle, realizedProfit: null,
+    feeStatus: "included", basis: "actual", pairedBuyTxId: null
+  };
+  var msg;
+  if (v.side === "buy") {
+    state.transactions.push(tx);
+    rung.prevState = rung.state;
+    rung.lastTxId = tx.id;
+    rung.state = "need_sell";
+    msg = "買到了（實際 " + fmt(v.price) + "，手續費 " + fmtMoney(fee) +
+      "），下一步：掛賣單 " + fmt(rung.sellPrice);
+  } else {
+    var buyTx = holdingBuyTx(rung);
+    var costPrice = buyTx ? buyTx.price : rung.buyPrice;
+    var costQty = buyTx ? buyTx.qty : v.qty;
+    var buyFee = buyTx ? buyTx.fee : null;
+    tx.realizedProfit = round2(v.amount - fee - tax - (costPrice * costQty * 1000 + (buyFee || 0)));
+    tx.feeStatus = buyFee != null ? "included" : "partial";
+    tx.basis = buyTx ? "actual" : "planned";
+    tx.pairedBuyTxId = buyTx ? buyTx.id : null;
+    state.transactions.push(tx);
+    rung.prevState = rung.state;
+    rung.lastTxId = tx.id;
+    rung.state = "sold_need_buy";
+    rung.cycleCount += 1;
+    msg = "賣掉了，這一輪淨利 " + fmtProfit(tx.realizedProfit) +
+      "，下一步：再掛買單 " + fmt(rung.buyPrice);
+  }
+  closeModal();
+  saveState();
+  render();
+  showToast(msg);
+}
+function closeModal() {
+  document.getElementById("modal-root").innerHTML = "";
+  fillRungId = null;
+  pendingImport = null;
+  clearStep = false;
+}
+
+/* ---------- 備份：匯出／匯入／清除 ---------- */
+function exportBackup() {
+  var payload = JSON.stringify(state, null, 2);
+  var blob = new Blob([payload], { type: "application/json" });
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement("a");
+  a.href = url;
+  a.download = "股票網格備份-" + todayLocal() + ".json";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+  showToast("備份已匯出（" + state.rungs.length + " 格、" + state.transactions.length + " 筆成交）");
+}
+function handleImportFile(file) {
+  var reader = new FileReader();
+  reader.onload = function () {
+    var parsed = null;
+    try { parsed = JSON.parse(String(reader.result)); } catch (e) { /* 下面統一報錯 */ }
+    var clean = parsed ? sanitizeState(parsed) : null;
+    if (!clean) {
+      showToast("匯入失敗：這不是有效的備份檔，現有紀錄沒有被更動");
+      return;
+    }
+    pendingImport = clean;
+    hideToast();
+    document.getElementById("modal-root").innerHTML =
+      '<div class="overlay">' +
+        '<button type="button" class="backdrop" data-action="close-modal" aria-label="取消匯入"></button>' +
+        '<div class="sheet" role="dialog" aria-modal="true" aria-label="確認匯入備份">' +
+          "<h2>匯入備份</h2>" +
+          '<p style="line-height:1.7">備份檔裡有 <b>' + clean.rungs.length + " 格</b>、<b>" +
+            clean.transactions.length + " 筆成交紀錄</b>。匯入後會<b>覆蓋</b>目前這台裝置上的全部紀錄（目前 " +
+            state.rungs.length + " 格、" + state.transactions.length + " 筆），無法復原。</p>" +
+          '<div class="rowbtns">' +
+            '<button type="button" class="btn-accent grow" data-action="confirm-import">確定匯入並覆蓋</button>' +
+            '<button type="button" class="btn-ghost" data-action="close-modal">取消</button>' +
+          "</div></div></div>";
+  };
+  reader.onerror = function () { showToast("匯入失敗：讀不到這個檔案"); };
+  reader.readAsText(file);
+}
+function openClearModal() {
+  hideToast();
+  clearStep = true;
+  document.getElementById("modal-root").innerHTML =
+    '<div class="overlay">' +
+      '<button type="button" class="backdrop" data-action="close-modal" aria-label="取消清除"></button>' +
+      '<div class="sheet" role="dialog" aria-modal="true" aria-label="清除全部紀錄">' +
+        "<h2>清除全部紀錄</h2>" +
+        '<p style="line-height:1.7">將刪除全部 <b>' + state.rungs.length + " 格</b>與 <b>" +
+          state.transactions.length + " 筆成交紀錄</b>，無法復原（費用設定會保留）。" +
+          "還沒匯出備份的話，建議先取消並匯出。</p>" +
+        '<label for="clear-confirm-input">確定要清除，請在下面輸入「清除」</label>' +
+        '<input class="inp" id="clear-confirm-input" autocomplete="off" placeholder="清除" />' +
+        '<div class="rowbtns">' +
+          '<button type="button" class="btn-danger-solid grow" id="clear-confirm-btn" data-action="confirm-clear" disabled>確定清除全部紀錄</button>' +
+          '<button type="button" class="btn-ghost" data-action="close-modal">取消</button>' +
+        "</div></div></div>";
+  document.getElementById("clear-confirm-input").addEventListener("input", function (e) {
+    document.getElementById("clear-confirm-btn").disabled = e.target.value.trim() !== "清除";
+  });
+}
+
+/* ---------- 事件 ---------- */
+document.getElementById("add-top-btn").addEventListener("click", function () {
+  if (!state.rungs.length) {
+    var input = document.getElementById("add-symbol");
+    if (input) { input.scrollIntoView({ behavior: "smooth", block: "center" }); input.focus(); }
+    return;
+  }
+  addAt = addAt === "top" ? null : "top";
+  render();
+  if (addAt === "top") {
+    var form = document.getElementById("add-form");
+    if (form) form.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+});
+document.getElementById("import-file").addEventListener("change", function (e) {
+  var file = e.target.files && e.target.files[0];
+  e.target.value = "";
+  if (file) handleImportFile(file);
+});
+document.addEventListener("click", function (e) {
+  var btn = e.target.closest("[data-action]");
+  if (!btn) return;
+  var action = btn.getAttribute("data-action");
+  var id = parseNum(btn.getAttribute("data-id"));
+  if (action === "advance") { var r1 = findRung(id); if (r1) advanceRung(r1); }
+  else if (action === "undo") { var r2 = findRung(id); if (r2) undoRung(r2); }
+  else if (action === "confirm-delete-rung") { confirmingDeleteRungId = id; render(); }
+  else if (action === "cancel-delete-rung") { confirmingDeleteRungId = null; render(); }
+  else if (action === "delete-rung") { var r3 = findRung(id); if (r3) deleteRung(r3); }
+  else if (action === "confirm-delete-tx") { confirmingDeleteTxId = id; render(); }
+  else if (action === "cancel-delete-tx") { confirmingDeleteTxId = null; render(); }
+  else if (action === "delete-tx") {
+    var tx = state.transactions.filter(function (t) { return t.id === id; })[0];
+    if (tx) deleteTx(tx);
+  }
+  else if (action === "open-add-bottom") {
+    addAt = "bottom"; render();
+    var form = document.getElementById("add-form");
+    if (form) form.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+  else if (action === "close-add") { addAt = null; render(); }
+  else if (action === "focus-add") {
+    var input = document.getElementById("add-symbol");
+    if (input) { input.scrollIntoView({ behavior: "smooth", block: "center" }); input.focus(); }
+  }
+  else if (action === "tax-preset") {
+    document.getElementById("set-tax-rate").value = btn.getAttribute("data-pct");
+    var presets = document.querySelectorAll(".preset");
+    presets.forEach(function (p) { p.classList.toggle("on", p === btn); });
+  }
+  else if (action === "export") exportBackup();
+  else if (action === "import") document.getElementById("import-file").click();
+  else if (action === "confirm-import") {
+    if (pendingImport) {
+      state = pendingImport;
+      addAt = null;
+      confirmingDeleteRungId = null;
+      confirmingDeleteTxId = null;
+      closeModal();
+      saveState();
+      render();
+      showToast("備份已匯入（" + state.rungs.length + " 格、" + state.transactions.length + " 筆成交）");
+    }
+  }
+  else if (action === "clear-all") openClearModal();
+  else if (action === "confirm-clear") {
+    var settings = state.settings;
+    state = blankState();
+    state.settings = settings;
+    addAt = null;
+    confirmingDeleteRungId = null;
+    confirmingDeleteTxId = null;
+    closeModal();
+    saveState();
+    render();
+    showToast("全部紀錄已清除");
+  }
+  else if (action === "close-modal") closeModal();
+});
+document.addEventListener("keydown", function (e) {
+  if (e.key === "Escape") closeModal();
+});
+
+render();
+</script>
+</body>
+</html>
